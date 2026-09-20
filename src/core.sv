@@ -1,3 +1,6 @@
+// ======================
+// src/core.sv (UPDATED)
+// ======================
 `default_nettype none
 `timescale 1ns/1ns
 
@@ -39,6 +42,7 @@ module core #(
     output reg [DATA_MEM_DATA_BITS-1:0] data_mem_write_data [THREADS_PER_BLOCK-1:0],
     input reg [THREADS_PER_BLOCK-1:0] data_mem_write_ready
 );
+
     // State
     reg [2:0] core_state;
     reg [2:0] fetcher_state;
@@ -52,7 +56,26 @@ module core #(
     reg [1:0] lsu_state[THREADS_PER_BLOCK-1:0];
     reg [7:0] lsu_out[THREADS_PER_BLOCK-1:0];
     wire [7:0] alu_out[THREADS_PER_BLOCK-1:0];
-    
+
+    // CHANGE: per-core shared memory scratchpad + LSU shared wiring + stats
+    // Address map convention:
+    //   rs[7] = 0 => GLOBAL memory (existing controller)
+    //   rs[7] = 1 => SHARED memory, indexed by rs[6:0] (0..127)
+    reg [7:0] shared_mem [0:127];
+
+    wire [7:0] shared_read_data [THREADS_PER_BLOCK-1:0];
+    wire [THREADS_PER_BLOCK-1:0] shared_read_valid;
+    wire [THREADS_PER_BLOCK-1:0] shared_write_valid;
+    wire [6:0] shared_write_address [THREADS_PER_BLOCK-1:0];
+    wire [7:0] shared_write_data [THREADS_PER_BLOCK-1:0];
+
+    wire global_read_req [THREADS_PER_BLOCK-1:0];
+    wire global_write_req[THREADS_PER_BLOCK-1:0];
+
+    reg [31:0] stat_global_reads, stat_global_writes, stat_shared_reads, stat_shared_writes;
+    reg done_prev;
+    // CHANGE: end
+
     // Decoded Instruction Signals
     reg [3:0] decoded_rd_address;
     reg [3:0] decoded_rs_address;
@@ -85,7 +108,7 @@ module core #(
         .mem_read_ready(program_mem_read_ready),
         .mem_read_data(program_mem_read_data),
         .fetcher_state(fetcher_state),
-        .instruction(instruction) 
+        .instruction(instruction)
     );
 
     // Decoder
@@ -128,10 +151,86 @@ module core #(
         .done(done)
     );
 
+    // CHANGE: combinational shared memory reads based on each thread's rs[6:0]
+    genvar s;
+    generate
+        for (s = 0; s < THREADS_PER_BLOCK; s = s + 1) begin : shared_reads
+            assign shared_read_data[s] = shared_mem[ rs[s][6:0] ];
+        end
+    endgenerate
+    // CHANGE: end
+
+// CHANGE: shared memory commit + access stats (prints when core finishes a block)
+integer m;
+always @(posedge clk) begin
+    if (reset) begin
+        for (m = 0; m < 128; m = m + 1) begin
+            shared_mem[m] <= 8'b0;
+        end
+
+        stat_global_reads <= 0;
+        stat_global_writes <= 0;
+        stat_shared_reads <= 0;
+        stat_shared_writes <= 0;
+
+        done_prev <= 0;
+    end else begin
+        // CHANGE: accumulate per-cycle increments so multiple threads count correctly
+        int inc_gR, inc_gW, inc_sR, inc_sW;
+        inc_gR = 0;
+        inc_gW = 0;
+        inc_sR = 0;
+        inc_sW = 0;
+        // CHANGE: end
+
+        // Commit shared writes (if multiple writes hit same addr same cycle, lower thread index wins by order)
+        for (int t = 0; t < THREADS_PER_BLOCK; t++) begin
+            if (shared_write_valid[t]) begin
+                shared_mem[ shared_write_address[t] ] <= shared_write_data[t];
+                // CHANGE: count shared writes properly
+                inc_sW++;
+                // CHANGE: end
+            end
+
+            // CHANGE: count shared reads properly
+            if (shared_read_valid[t]) begin
+                inc_sR++;
+            end
+            // CHANGE: end
+
+            // CHANGE: count global requests properly
+            if (global_read_req[t]) begin
+                inc_gR++;
+            end
+            if (global_write_req[t]) begin
+                inc_gW++;
+            end
+            // CHANGE: end
+        end
+
+        // CHANGE: apply increments once (avoids nonblocking overwrite)
+        stat_global_reads  <= stat_global_reads  + inc_gR;
+        stat_global_writes <= stat_global_writes + inc_gW;
+        stat_shared_reads  <= stat_shared_reads  + inc_sR;
+        stat_shared_writes <= stat_shared_writes + inc_sW;
+        // CHANGE: end
+
+        done_prev <= done;
+        if (!done_prev && done) begin
+            $display("[core] shared/global stats: gR=%0d gW=%0d sR=%0d sW=%0d",
+                     stat_global_reads, stat_global_writes, stat_shared_reads, stat_shared_writes);
+        end
+    end
+end
+// CHANGE: end
+
+
+
     // Dedicated ALU, LSU, registers, & PC unit for each thread this core has capacity for
     genvar i;
     generate
         for (i = 0; i < THREADS_PER_BLOCK; i = i + 1) begin : threads
+
             // ALU
             alu alu_instance (
                 .clk(clk),
@@ -145,14 +244,19 @@ module core #(
                 .alu_out(alu_out[i])
             );
 
-            // LSU
+            // LSU (updated ports)
             lsu lsu_instance (
                 .clk(clk),
                 .reset(reset),
                 .enable(i < thread_count),
                 .core_state(core_state),
+
                 .decoded_mem_read_enable(decoded_mem_read_enable),
                 .decoded_mem_write_enable(decoded_mem_write_enable),
+
+                .rs(rs[i]),
+                .rt(rt[i]),
+
                 .mem_read_valid(data_mem_read_valid[i]),
                 .mem_read_address(data_mem_read_address[i]),
                 .mem_read_ready(data_mem_read_ready[i]),
@@ -161,8 +265,20 @@ module core #(
                 .mem_write_address(data_mem_write_address[i]),
                 .mem_write_data(data_mem_write_data[i]),
                 .mem_write_ready(data_mem_write_ready[i]),
-                .rs(rs[i]),
-                .rt(rt[i]),
+
+                // CHANGE: shared memory connections
+                .shared_read_data(shared_read_data[i]),
+                .shared_read_valid(shared_read_valid[i]),
+                .shared_write_valid(shared_write_valid[i]),
+                .shared_write_address(shared_write_address[i]),
+                .shared_write_data(shared_write_data[i]),
+                // CHANGE: end
+
+                // CHANGE: accurate global access request pulses
+                .global_read_req(global_read_req[i]),
+                .global_write_req(global_write_req[i]),
+                // CHANGE: end
+
                 .lsu_state(lsu_state[i]),
                 .lsu_out(lsu_out[i])
             );

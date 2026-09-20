@@ -77,12 +77,20 @@ module controller #(
                                 mem_read_valid[i] <= 1;
                                 mem_read_address[i] <= consumer_read_address[j];
                                 controller_state[i] <= READ_WAITING;
-
+				
+				// CHANGE: count real mem reads
+				mem_read_valid[i] <= 1;
+				
+				
                                 // Once we find a pending request, pick it up with this channel and stop looking for requests
                                 break;
                             end else if (consumer_write_valid[j] && !channel_serving_consumer[j]) begin 
                                 channel_serving_consumer[j] = 1;
                                 current_consumer[i] <= j;
+
+				// CHANGE: count real mem writes
+				mem_write_valid[i] <= 1;
+
 
                                 mem_write_valid[i] <= 1;
                                 mem_write_address[i] <= consumer_write_address[j];
