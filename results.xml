@@ -1,6 +1,0 @@
-<testsuites name="results">
-  <testsuite name="all" package="all">
-    <property name="random_seed" value="1773618318" />
-    <testcase name="test_sum4_shared" classname="test.test_sum4_shared" file="/home/takrit/tiny-gpu/test/test_sum4_shared.py" lineno="8" time="0.5230381488800049" sim_time_ns="8050001.0" ratio_time="15390848.673729967" />
-  </testsuite>
-</testsuites>

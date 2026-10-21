@@ -5,4 +5,5 @@ test/logs/*
 gds/**/*.gltf
 
 .DS_Store
-results.xml.venv/
+results.xml
+.venv/
