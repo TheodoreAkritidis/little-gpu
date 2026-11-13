@@ -1,0 +1,42 @@
+flowchart LR
+  alu["alu"]
+  core_in(["core inputs"])
+  core_logic(["core.sv glue logic<br/>(shared mem, stats)"])
+  core_out(["core outputs"])
+  decoder["decoder"]
+  fetcher["fetcher"]
+  lsu["lsu"]
+  pc["pc"]
+  registers["registers"]
+  scheduler["scheduler"]
+  alu -->|"alu_out (8 bits × threads)"| pc
+  alu -->|"alu_out (8 bits × threads)"| registers
+  core_in -->|"thread_count (3 bits)"| alu
+  core_in -->|"program_mem_read_data (16 bits)<br/>program_mem_read_ready (1 bit)"| fetcher
+  core_in -->|"data_mem_read_data (8 bits × threads)<br/>data_mem_read_ready (1 bit × threads)<br/>data_mem_write_ready (1 bit × threads)<br/>thread_count (3 bits)"| lsu
+  core_in -->|"thread_count (3 bits)"| pc
+  core_in -->|"block_id (8 bits)<br/>thread_count (3 bits)"| registers
+  core_in -->|"start (1 bit)"| scheduler
+  core_logic -->|"shared_read_data (8 bits × threads)"| lsu
+  decoder -->|"decoded_alu_arithmetic_mux (2 bits)<br/>decoded_alu_output_mux (1 bit)"| alu
+  decoder -->|"decoded_mem_read_enable (1 bit)<br/>decoded_mem_write_enable (1 bit)"| lsu
+  decoder -->|"decoded_immediate (8 bits)<br/>decoded_nzp (3 bits)<br/>decoded_nzp_write_enable (1 bit)<br/>decoded_pc_mux (1 bit)"| pc
+  decoder -->|"decoded_immediate (8 bits)<br/>decoded_rd_address (4 bits)<br/>decoded_reg_input_mux (2 bits)<br/>decoded_reg_write_enable (1 bit)<br/>decoded_rs_address (4 bits)<br/>decoded_rt_address (4 bits)"| registers
+  decoder -->|"decoded_mem_read_enable (1 bit)<br/>decoded_mem_write_enable (1 bit)<br/>decoded_ret (1 bit)"| scheduler
+  fetcher -->|"program_mem_read_address (8 bits)<br/>program_mem_read_valid (1 bit)"| core_out
+  fetcher -->|"instruction (16 bits)"| decoder
+  fetcher -->|"fetcher_state (3 bits)"| scheduler
+  lsu -->|"global_read_req (1 bit × threads)<br/>global_write_req (1 bit × threads)<br/>shared_read_valid (1 bit × threads)<br/>shared_write_address (7 bits × threads)<br/>shared_write_data (8 bits × threads)<br/>shared_write_valid (1 bit × threads)"| core_logic
+  lsu -->|"data_mem_read_address (8 bits × threads)<br/>data_mem_read_valid (1 bit × threads)<br/>data_mem_write_address (8 bits × threads)<br/>data_mem_write_data (8 bits × threads)<br/>data_mem_write_valid (1 bit × threads)"| core_out
+  lsu -->|"lsu_out (8 bits × threads)"| registers
+  lsu -->|"lsu_state (2 bits × threads)"| scheduler
+  pc -->|"next_pc (8 bits × threads)"| scheduler
+  registers -->|"rs (8 bits × threads)<br/>rt (8 bits × threads)"| alu
+  registers -->|"rs (8 bits × threads)<br/>rt (8 bits × threads)"| lsu
+  scheduler -->|"core_state (3 bits)"| alu
+  scheduler -->|"done (1 bit)"| core_out
+  scheduler -->|"core_state (3 bits)"| decoder
+  scheduler -->|"core_state (3 bits)<br/>current_pc (8 bits)"| fetcher
+  scheduler -->|"core_state (3 bits)"| lsu
+  scheduler -->|"core_state (3 bits)<br/>current_pc (8 bits)"| pc
+  scheduler -->|"core_state (3 bits)"| registers
