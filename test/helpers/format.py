@@ -85,15 +85,6 @@ def format_memory_controller_state(controller_state: str) -> str:
     }
     return controller_state_map[controller_state]
 
-def format_registers(registers: List[str]) -> str:
-    formatted_registers = []
-    for i, reg_value in enumerate(registers):
-        decimal_value = int(reg_value, 2)  # Convert binary string to decimal
-        reg_idx = 15 - i # Register data is provided in reverse order
-        formatted_registers.append(f"{format_register(reg_idx)} = {decimal_value}")
-    formatted_registers.reverse()
-    return ', '.join(formatted_registers)
-
 def format_cycle(dut, cycle_id: int, thread_id: Optional[int] = None):
     logger.debug(f"\n================================== Cycle {cycle_id} ==================================")
 
@@ -128,7 +119,6 @@ def format_cycle(dut, cycle_id: int, thread_id: Optional[int] = None):
                     logger.debug("Core State:", format_core_state(str(core.core_instance.core_state.value)))
                     logger.debug("Fetcher State:", format_fetcher_state(str(core.core_instance.fetcher_state.value)))
                     logger.debug("LSU State:", format_lsu_state(str(thread.lsu_instance.lsu_state.value)))
-                    logger.debug("Registers:", format_registers([str(item.value) for item in thread.register_instance.registers]))
                     logger.debug(f"RS = {rs}, RT = {rt}")
 
                     if reg_input_mux == 0:

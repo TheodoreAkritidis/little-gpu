@@ -55,7 +55,7 @@ module core #(
     reg [7:0] rt[THREADS_PER_BLOCK-1:0];
     reg [1:0] lsu_state[THREADS_PER_BLOCK-1:0];
     reg [7:0] lsu_out[THREADS_PER_BLOCK-1:0];
-    wire [7:0] alu_out[THREADS_PER_BLOCK-1:0];
+    reg [7:0] alu_out[THREADS_PER_BLOCK-1:0];
 
     // CHANGE: per-core shared memory scratchpad + LSU shared wiring + stats
     // Address map convention:
@@ -113,9 +113,6 @@ module core #(
 
     // Decoder
     decoder decoder_instance (
-        .clk(clk),
-        .reset(reset),
-        .core_state(core_state),
         .instruction(instruction),
         .decoded_rd_address(decoded_rd_address),
         .decoded_rs_address(decoded_rs_address),
@@ -233,10 +230,6 @@ end
 
             // ALU
             alu alu_instance (
-                .clk(clk),
-                .reset(reset),
-                .enable(i < thread_count),
-                .core_state(core_state),
                 .decoded_alu_arithmetic_mux(decoded_alu_arithmetic_mux),
                 .decoded_alu_output_mux(decoded_alu_output_mux),
                 .rs(rs[i]),
@@ -283,6 +276,17 @@ end
                 .lsu_out(lsu_out[i])
             );
 
+
+            // Temporary WB mux (moves to EX/MEM stages in step 2)
+            reg [7:0] wb_data;
+            always @(*) begin
+                case (decoded_reg_input_mux)
+                    2'b01:   wb_data = lsu_out[i];
+                    2'b10:   wb_data = decoded_immediate;
+                    default: wb_data = alu_out[i];
+                endcase
+            end
+
             // Register File
             registers #(
                 .THREADS_PER_BLOCK(THREADS_PER_BLOCK),
@@ -293,17 +297,13 @@ end
                 .reset(reset),
                 .enable(i < thread_count),
                 .block_id(block_id),
-                .core_state(core_state),
-                .decoded_reg_write_enable(decoded_reg_write_enable),
-                .decoded_reg_input_mux(decoded_reg_input_mux),
-                .decoded_rd_address(decoded_rd_address),
-                .decoded_rs_address(decoded_rs_address),
-                .decoded_rt_address(decoded_rt_address),
-                .decoded_immediate(decoded_immediate),
-                .alu_out(alu_out[i]),
-                .lsu_out(lsu_out[i]),
+                .rs_addr(decoded_rs_address),
+                .rt_addr(decoded_rt_address),
+                .rd_addr(decoded_rd_address),
+                .we(decoded_reg_write_enable && core_state == 3'b110),
                 .rs(rs[i]),
-                .rt(rt[i])
+                .rt(rt[i]),
+                .wd(wb_data)
             );
 
             // Program Counter
