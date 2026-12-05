@@ -30,20 +30,21 @@ module registers #(
 
     wire wr = enable && we && (rd_addr < 4'd13);
 
-    // Read with special registers + same-cycle WB bypass
-    function automatic [DATA_BITS-1:0] read_reg(input [3:0] a);
-        if (wr && rd_addr == a)  read_reg = wd;
-        else case (a)
-            4'd13:   read_reg = block_id;           // %blockIdx
-            4'd14:   read_reg = THREADS_PER_BLOCK;  // %blockDim
-            4'd15:   read_reg = THREAD_ID;          // %threadIdx
-            default: read_reg = regs[a];
-        endcase
-    endfunction
-
+    // Read ports: combinational, no bypass (multi-cycle core doesn't need it)
     always @(*) begin
-        rs = read_reg(rs_addr);
-        rt = read_reg(rt_addr);
+        case (rs_addr)
+            4'd13:   rs = block_id;            // %blockIdx
+            4'd14:   rs = THREADS_PER_BLOCK;   // %blockDim
+            4'd15:   rs = THREAD_ID;           // %threadIdx
+            default: rs = regs[rs_addr];
+        endcase
+
+        case (rt_addr)
+            4'd13:   rt = block_id;
+            4'd14:   rt = THREADS_PER_BLOCK;
+            4'd15:   rt = THREAD_ID;
+            default: rt = regs[rt_addr];
+        endcase
     end
 
     integer k;

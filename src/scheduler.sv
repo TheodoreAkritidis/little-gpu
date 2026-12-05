@@ -31,7 +31,7 @@ module scheduler #(
 
     // Current & Next PC
     output reg [7:0] current_pc,
-    input reg [7:0] next_pc [THREADS_PER_BLOCK-1:0],
+    input wire [7:0] next_pc,
 
     // Execution State
     output reg [2:0] core_state,
@@ -100,8 +100,8 @@ module scheduler #(
                         done <= 1;
                         core_state <= DONE;
                     end else begin 
-                        // TODO: Branch divergence. For now assume all next_pc converge
-                        current_pc <= next_pc[THREADS_PER_BLOCK-1];
+                        // TODO: Branch divergence. For now thread 0 decides (see core.sv)
+                        current_pc <= next_pc;
 
                         // Update is synchronous so we move on after one cycle
                         core_state <= FETCH;

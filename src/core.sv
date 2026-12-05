@@ -50,7 +50,12 @@ module core #(
 
     // Intermediate Signals
     reg [7:0] current_pc;
-    wire [7:0] next_pc[THREADS_PER_BLOCK-1:0];
+    wire [7:0] next_pc;
+
+    // Branch unit signals
+    wire [THREADS_PER_BLOCK-1:0] thread_enable;
+    wire [2:0] cmp_result [THREADS_PER_BLOCK-1:0];
+    wire [THREADS_PER_BLOCK-1:0] branch_taken;
     reg [7:0] rs[THREADS_PER_BLOCK-1:0];
     reg [7:0] rt[THREADS_PER_BLOCK-1:0];
     reg [1:0] lsu_state[THREADS_PER_BLOCK-1:0];
@@ -306,23 +311,26 @@ end
                 .wd(wb_data)
             );
 
-            // Program Counter
-            pc #(
-                .DATA_MEM_DATA_BITS(DATA_MEM_DATA_BITS),
-                .PROGRAM_MEM_ADDR_BITS(PROGRAM_MEM_ADDR_BITS)
-            ) pc_instance (
-                .clk(clk),
-                .reset(reset),
-                .enable(i < thread_count),
-                .core_state(core_state),
-                .decoded_nzp(decoded_nzp),
-                .decoded_immediate(decoded_immediate),
-                .decoded_nzp_write_enable(decoded_nzp_write_enable),
-                .decoded_pc_mux(decoded_pc_mux),
-                .alu_out(alu_out[i]),
-                .current_pc(current_pc),
-                .next_pc(next_pc[i])
-            );
+            // Per-thread inputs to the branch unit
+            assign thread_enable[i] = (i < thread_count);
+            assign cmp_result[i]    = alu_out[i][2:0];
         end
     endgenerate
+
+    // Branch unit: one per core, one NZP register per thread
+    branch #(
+        .THREADS_PER_BLOCK(THREADS_PER_BLOCK)
+    ) branch_instance (
+        .clk(clk),
+        .reset(reset),
+        .thread_enable(thread_enable),
+        .cmp_result(cmp_result),
+        .nzp_write_enable(decoded_nzp_write_enable && core_state == 3'b110), // CMP, in UPDATE
+        .is_branch(decoded_pc_mux),
+        .nzp_cond(decoded_nzp),
+        .taken(branch_taken)
+    );
+
+    // Next PC: thread 0 decides (always active; no branch divergence yet)
+    assign next_pc = branch_taken[0] ? decoded_immediate : current_pc + 8'd1;
 endmodule
