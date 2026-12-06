@@ -62,7 +62,9 @@ def format_fetcher_state(fetcher_state: str) -> str:
     fetcher_state_map = {
         "000": "IDLE",
         "001": "FETCHING",
-        "010": "FETCHED"
+        "010": "FETCHED",
+        "011": "BRANCH_WAIT",
+        "100": "DONE"
     }
     return fetcher_state_map[fetcher_state]
 
@@ -95,7 +97,7 @@ def format_cycle(dut, cycle_id: int, thread_id: Optional[int] = None):
 
         logger.debug(f"\n+--------------------- Core {core.i.value} ---------------------+")
 
-        instruction = str(core.core_instance.instruction.value)
+        instruction = str(core.core_instance.instruction_id.value)
         for thread in core.core_instance.threads:
             if int(thread.i.value) < int(str(core.core_instance.thread_count.value), 2): # if enabled
                 block_idx = core.core_instance.block_id.value

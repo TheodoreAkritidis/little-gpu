@@ -29,10 +29,6 @@ module scheduler #(
     input reg [2:0] fetcher_state,
     input reg [1:0] lsu_state [THREADS_PER_BLOCK-1:0],
 
-    // Current & Next PC
-    output reg [7:0] current_pc,
-    input wire [7:0] next_pc,
-
     // Execution State
     output reg [2:0] core_state,
     output reg done
@@ -48,7 +44,6 @@ module scheduler #(
     
     always @(posedge clk) begin 
         if (reset) begin
-            current_pc <= 0;
             core_state <= IDLE;
             done <= 0;
         end else begin 
@@ -61,7 +56,7 @@ module scheduler #(
                     end
                 end
                 FETCH: begin 
-                    // Move on once fetcher_state = FETCHED
+                    // Move on once the fetcher has an instruction (IF/ID loads it this cycle)
                     if (fetcher_state == 3'b010) begin 
                         core_state <= DECODE;
                     end
@@ -100,10 +95,7 @@ module scheduler #(
                         done <= 1;
                         core_state <= DONE;
                     end else begin 
-                        // TODO: Branch divergence. For now thread 0 decides (see core.sv)
-                        current_pc <= next_pc;
-
-                        // Update is synchronous so we move on after one cycle
+                        // PC now lives in the fetcher (branches resolve via branch_resolved in core.sv)
                         core_state <= FETCH;
                     end
                 end

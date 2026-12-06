@@ -46,11 +46,17 @@ module core #(
     // State
     reg [2:0] core_state;
     reg [2:0] fetcher_state;
-    reg [15:0] instruction;
+    wire [7:0] current_pc;
 
-    // Intermediate Signals
-    reg [7:0] current_pc;
-    wire [7:0] next_pc;
+    // IF stage / IF/ID
+    wire valid_if;
+    wire [15:0] instruction_if;
+    wire valid_id;
+    wire [15:0] instruction_id;
+
+    // Pipeline control
+    wire id_advance;
+    wire branch_resolved;
 
     // Branch unit signals
     wire [THREADS_PER_BLOCK-1:0] thread_enable;
@@ -104,26 +110,48 @@ module core #(
     // Pipeline: becomes "EX/MEM loads a valid LDR/STR".
     wire lsu_start = (core_state == 3'b011) && (decoded_mem_read_enable || decoded_mem_write_enable);
 
-    // Fetcher
+    // Temporary (multi-cycle scheduler): IF/ID accepts in FETCH, a BR resolves in UPDATE.
+    // Pipeline: id_advance = !mem_busy && !hazard_stall, branch_resolved = valid_ex && pc_mux_ex && !mem_busy.
+    assign id_advance      = (core_state == 3'b001);
+    assign branch_resolved = (core_state == 3'b110) && decoded_pc_mux;
+
+    // Fetcher (IF)
     fetcher #(
         .PROGRAM_MEM_ADDR_BITS(PROGRAM_MEM_ADDR_BITS),
         .PROGRAM_MEM_DATA_BITS(PROGRAM_MEM_DATA_BITS)
     ) fetcher_instance (
         .clk(clk),
         .reset(reset),
-        .core_state(core_state),
-        .current_pc(current_pc),
+        .start(start),
+        .id_advance(id_advance),
+        .branch_resolved(branch_resolved),
+        .branch_taken(branch_taken[0]),     // thread 0 decides (no branch divergence yet)
+        .branch_target(decoded_immediate),
         .mem_read_valid(program_mem_read_valid),
         .mem_read_address(program_mem_read_address),
         .mem_read_ready(program_mem_read_ready),
         .mem_read_data(program_mem_read_data),
         .fetcher_state(fetcher_state),
-        .instruction(instruction)
+        .current_pc(current_pc),
+        .valid_if(valid_if),
+        .instruction_if(instruction_if)
     );
 
-    // Decoder
+    // IF/ID
+    if_id if_id_instance (
+        .clk(clk),
+        .en(id_advance),
+        .reset(reset),
+        .flush(1'b0),
+        .valid_if(valid_if),
+        .instruction_if(instruction_if),
+        .valid_id(valid_id),
+        .instruction_id(instruction_id)
+    );
+
+    // Decoder (ID)
     decoder decoder_instance (
-        .instruction(instruction),
+        .instruction(instruction_id),
         .decoded_rd_address(decoded_rd_address),
         .decoded_rs_address(decoded_rs_address),
         .decoded_rt_address(decoded_rt_address),
@@ -153,8 +181,6 @@ module core #(
         .decoded_mem_write_enable(decoded_mem_write_enable),
         .decoded_ret(decoded_ret),
         .lsu_state(lsu_state),
-        .current_pc(current_pc),
-        .next_pc(next_pc),
         .done(done)
     );
 
@@ -335,7 +361,4 @@ end
         .nzp_cond(decoded_nzp),
         .taken(branch_taken)
     );
-
-    // Next PC: thread 0 decides (always active; no branch divergence yet)
-    assign next_pc = branch_taken[0] ? decoded_immediate : current_pc + 8'd1;
 endmodule
