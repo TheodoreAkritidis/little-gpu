@@ -23,3 +23,11 @@ compile_%:
 
 show_%: %.vcd %.gtkw
 	gtkwave $^
+
+# Unit test a single module: make unit_hazard  (src/hazard.sv + test/unit/tb_hazard.sv)
+unit_%:
+	mkdir -p build
+	sv2v src/$*.sv test/unit/tb_$*.sv -w build/tb_$*.v
+	iverilog -g2012 -o build/tb_$*.vvp build/tb_$*.v
+	vvp build/tb_$*.vvp | tee build/tb_$*.log
+	grep -q "ALL PASS" build/tb_$*.log
