@@ -99,6 +99,11 @@ module core #(
     reg decoded_pc_mux;                     // Select source of next PC
     reg decoded_ret;
 
+    // LSU start pulse: one cycle, when a memory instruction issues.
+    // Temporary: driven by the multi-cycle scheduler (REQUEST state).
+    // Pipeline: becomes "EX/MEM loads a valid LDR/STR".
+    wire lsu_start = (core_state == 3'b011) && (decoded_mem_read_enable || decoded_mem_write_enable);
+
     // Fetcher
     fetcher #(
         .PROGRAM_MEM_ADDR_BITS(PROGRAM_MEM_ADDR_BITS),
@@ -247,10 +252,10 @@ end
                 .clk(clk),
                 .reset(reset),
                 .enable(i < thread_count),
-                .core_state(core_state),
 
-                .decoded_mem_read_enable(decoded_mem_read_enable),
-                .decoded_mem_write_enable(decoded_mem_write_enable),
+                .start(lsu_start),
+                .mem_read_enable(decoded_mem_read_enable),
+                .mem_write_enable(decoded_mem_write_enable),
 
                 .rs(rs[i]),
                 .rt(rt[i]),
