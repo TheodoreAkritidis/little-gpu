@@ -30,20 +30,23 @@ module registers #(
 
     wire wr = enable && we && (rd_addr < 4'd13);
 
-    // Read ports: combinational, no bypass (multi-cycle core doesn't need it)
+    // Read ports: combinational, with WB->ID write-through bypass.
+    // If this cycle writes the register being read (wr already implies rd_addr < 13),
+    // return wd instead of the stored value. R13-R15 are handled by their own case
+    // arms, so they are never bypassed.
     always @(*) begin
         case (rs_addr)
             4'd13:   rs = block_id;            // %blockIdx
             4'd14:   rs = THREADS_PER_BLOCK;   // %blockDim
             4'd15:   rs = THREAD_ID;           // %threadIdx
-            default: rs = regs[rs_addr];
+            default: rs = (wr && rd_addr == rs_addr) ? wd : regs[rs_addr];
         endcase
 
         case (rt_addr)
             4'd13:   rt = block_id;
             4'd14:   rt = THREADS_PER_BLOCK;
             4'd15:   rt = THREAD_ID;
-            default: rt = regs[rt_addr];
+            default: rt = (wr && rd_addr == rt_addr) ? wd : regs[rt_addr];
         endcase
     end
 

@@ -3,18 +3,24 @@
 
 // COMPUTE CORE
 // > Handles processing 1 block at a time
-// > 5-stage in-order pipeline: IF / ID / EX / MEM / WB (phase 1: stall-only, no forwarding)
-// > Each core contains 1 fetcher, decoder, hazard unit and branch unit,
+// > 5-stage in-order pipeline: IF / ID / EX / MEM / WB (phase 2: forwarding, no register stalls)
+// > Each core contains 1 fetcher, decoder, forward unit and branch unit,
 //   and a register file, ALU and LSU for each thread
+// > Register hazards are resolved by forwarding, so hazard_stall is tied to 0:
+//     - forward unit: EX picks each operand from MEM (newest) or WB, else the ID-read value
+//     - register file: a producer in WB feeds a consumer in ID via write-through bypass
+//     - no load-use stall: mem_busy freezes EX/EX-MEM until lsu_out is ready, so the MEM
+//       forward (wb_result_mem == lsu_out for a load) is fresh when the consumer latches
+//   The hazard unit is retained but unused (drives hazard_stall_unused) for comparison.
 // > Stall control:
 //     mem_busy     = a valid LDR/STR in MEM whose LSUs haven't all finished
-//     hazard_stall = the instruction in ID reads a register still being written (EX/MEM/WB)
+//     hazard_stall = 0 (forwarding)
 //
 //     reg    | en                            | flush
-//     IF/ID  | id_advance (!mem_busy && !hz) | 0   (fetcher never fetches past a BR)
-//     ID/EX  | !mem_busy                     | hazard_stall
+//     IF/ID  | id_advance (!mem_busy)        | 0   (fetcher never fetches past a BR)
+//     ID/EX  | !mem_busy                     | 0
 //     EX/MEM | !mem_busy                     | 0
-//     MEM/WB | 1                             | mem_busy
+//     MEM/WB | !mem_busy                     | 0   (hold during mem_busy to keep WB forward alive)
 module core #(
     parameter DATA_MEM_ADDR_BITS = 8,
     parameter DATA_MEM_DATA_BITS = 8,
@@ -55,7 +61,11 @@ module core #(
 
     // Pipeline control
     wire mem_busy;
-    wire hazard_stall;
+    // Forwarding removes every register-hazard stall, so hazard_stall is tied to 0.
+    // The hazard unit is kept (driving hazard_stall_unused) so make unit_hazard still
+    // builds and the two modes can be compared; the name hazard_stall is kept for format.py.
+    wire hazard_stall = 1'b0;
+    wire hazard_stall_unused;
     wire id_advance;
     wire branch_resolved;
 
@@ -92,6 +102,11 @@ module core #(
     wire [2:0] cmp_result [THREADS_PER_BLOCK-1:0];
     wire [THREADS_PER_BLOCK-1:0] branch_taken;
     wire [THREADS_PER_BLOCK-1:0] thread_enable;
+
+    // Forwarding (one select per core; forwarded operands per thread)
+    wire [1:0] rs_fwd_sel_ex, rt_fwd_sel_ex;
+    wire [7:0] rs_fwd_ex [THREADS_PER_BLOCK-1:0];
+    wire [7:0] rt_fwd_ex [THREADS_PER_BLOCK-1:0];
 
     // MEM
     wire valid_mem;
@@ -204,7 +219,7 @@ module core #(
         .valid_wb(valid_wb),
         .reg_write_enable_wb(reg_write_enable_wb),
         .rd_wb(rd_wb),
-        .hazard_stall(hazard_stall)
+        .hazard_stall(hazard_stall_unused)
     );
 
     id_ex #(.THREADS_PER_BLOCK(THREADS_PER_BLOCK)) id_ex_instance (
@@ -249,8 +264,21 @@ module core #(
     );
 
     // ------------------------------------------------------------------
-    // EX: ALU + ex_result mux (per thread, in the generate below), branch unit
+    // EX: forwarding + ALU + ex_result mux (per thread, in the generate below), branch unit
     // ------------------------------------------------------------------
+    forward forward_instance (
+        .rs_addr_ex(rs_addr_ex),
+        .rt_addr_ex(rt_addr_ex),
+        .valid_mem(valid_mem),
+        .reg_write_enable_mem(reg_write_enable_mem),
+        .rd_mem(rd_mem),
+        .valid_wb(valid_wb),
+        .reg_write_enable_wb(reg_write_enable_wb),
+        .rd_wb(rd_wb),
+        .rs_fwd_sel_ex(rs_fwd_sel_ex),
+        .rt_fwd_sel_ex(rt_fwd_sel_ex)
+    );
+
     branch #(
         .THREADS_PER_BLOCK(THREADS_PER_BLOCK)
     ) branch_instance (
@@ -276,8 +304,8 @@ module core #(
         .ret_ex(ret_ex),
         .rd_ex(rd_ex),
         .ex_result_ex(ex_result_ex),
-        .rs_data_ex(rs_data_ex),
-        .rt_data_ex(rt_data_ex),
+        .rs_data_ex(rs_fwd_ex),   // forwarded: LDR/STR address must see forwarded value
+        .rt_data_ex(rt_fwd_ex),   // forwarded: STR data must see forwarded value
         .valid_mem(valid_mem),
         .reg_write_enable_mem(reg_write_enable_mem),
         .mem_read_enable_mem(mem_read_enable_mem),
@@ -294,9 +322,11 @@ module core #(
     // ------------------------------------------------------------------
     mem_wb #(.THREADS_PER_BLOCK(THREADS_PER_BLOCK)) mem_wb_instance (
         .clk(clk),
-        .en(1'b1),
+        // Hold (don't flush) during mem_busy so a producer stays in WB and keeps forwarding
+        // while its consumer is frozen behind a busy load. Rewriting the same value is harmless.
+        .en(!mem_busy),
         .reset(reset),
-        .flush(mem_busy),
+        .flush(1'b0),
         .valid_mem(valid_mem),
         .reg_write_enable_mem(reg_write_enable_mem),
         .ret_mem(ret_mem),
@@ -349,12 +379,20 @@ module core #(
                 .wd(wb_result_wb[i])
             );
 
-            // EX
+            // EX: forwarded operands (register file / MEM / WB), per thread.
+            // MEM source is wb_result_mem (= lsu_out for a load), so loads forward too.
+            assign rs_fwd_ex[i] = (rs_fwd_sel_ex == 2'd1) ? wb_result_mem[i] :
+                                  (rs_fwd_sel_ex == 2'd2) ? wb_result_wb[i]  :
+                                                            rs_data_ex[i];
+            assign rt_fwd_ex[i] = (rt_fwd_sel_ex == 2'd1) ? wb_result_mem[i] :
+                                  (rt_fwd_sel_ex == 2'd2) ? wb_result_wb[i]  :
+                                                            rt_data_ex[i];
+
             alu alu_instance (
                 .decoded_alu_arithmetic_mux(alu_arithmetic_mux_ex),
                 .decoded_alu_output_mux(alu_output_mux_ex),
-                .rs(rs_data_ex[i]),
-                .rt(rt_data_ex[i]),
+                .rs(rs_fwd_ex[i]),
+                .rt(rt_fwd_ex[i]),
                 .alu_out(alu_out[i])
             );
 
