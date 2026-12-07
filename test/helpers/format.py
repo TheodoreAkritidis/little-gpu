@@ -45,19 +45,6 @@ def format_instruction(instruction: str) -> str:
         return "RET"
     return "UNKNOWN"
 
-def format_core_state(core_state: str) -> str:
-    core_state_map = {
-        "000": "IDLE",
-        "001": "FETCH",
-        "010": "DECODE",
-        "011": "REQUEST",
-        "100": "WAIT",
-        "101": "EXECUTE",
-        "110": "UPDATE",
-        "111": "DONE"
-    }
-    return core_state_map[core_state]
-
 def format_fetcher_state(fetcher_state: str) -> str:
     fetcher_state_map = {
         "000": "IDLE",
@@ -90,44 +77,43 @@ def format_memory_controller_state(controller_state: str) -> str:
 def format_cycle(dut, cycle_id: int, thread_id: Optional[int] = None):
     logger.debug(f"\n================================== Cycle {cycle_id} ==================================")
 
+    def b(sig) -> int:
+        return int(str(sig.value), 2)
+
     for core in dut.cores:
         # Not exactly accurate, but good enough for now
         if int(str(dut.thread_count.value), 2) <= core.i.value * dut.THREADS_PER_BLOCK.value:
             continue
 
+        c = core.core_instance
         logger.debug(f"\n+--------------------- Core {core.i.value} ---------------------+")
 
-        instruction = str(core.core_instance.instruction_id.value)
-        for thread in core.core_instance.threads:
-            if int(thread.i.value) < int(str(core.core_instance.thread_count.value), 2): # if enabled
-                block_idx = core.core_instance.block_id.value
-                block_dim = int(core.core_instance.THREADS_PER_BLOCK)
+        # Pipeline view (the instruction word only exists up to ID; later stages show rd)
+        def stage(valid, rd=None) -> str:
+            if not b(valid):
+                return "bubble"
+            return "valid" if rd is None else f"valid rd={format_register(b(rd))}"
+
+        instruction = str(c.instruction_id.value)
+        logger.debug("PC:", b(c.current_pc), "| Fetcher:", format_fetcher_state(str(c.fetcher_state.value)))
+        logger.debug("ID :", format_instruction(instruction) if b(c.valid_id) else "bubble")
+        logger.debug("EX :", stage(c.valid_ex, c.rd_ex))
+        logger.debug("MEM:", stage(c.valid_mem, c.rd_mem))
+        logger.debug("WB :", stage(c.valid_wb, c.rd_wb))
+        logger.debug("hazard_stall:", b(c.hazard_stall), "| mem_busy:", b(c.mem_busy))
+
+        for thread in c.threads:
+            if int(thread.i.value) < int(str(c.thread_count.value), 2): # if enabled
+                block_idx = c.block_id.value
+                block_dim = int(c.THREADS_PER_BLOCK)
                 thread_idx = thread.register_instance.THREAD_ID.value
                 idx = block_idx * block_dim + thread_idx
 
-                rs = int(str(thread.register_instance.rs.value), 2)
-                rt = int(str(thread.register_instance.rt.value), 2)
-
-                reg_input_mux = int(str(core.core_instance.decoded_reg_input_mux.value), 2)
-                alu_out = int(str(thread.alu_instance.alu_out.value), 2)
-                lsu_out = int(str(thread.lsu_instance.lsu_out.value), 2)
-                constant = int(str(core.core_instance.decoded_immediate.value), 2)
-
                 if (thread_id is None or thread_id == idx):
                     logger.debug(f"\n+-------- Thread {idx} --------+")
+                    logger.debug(f"ID  RS = {b(thread.register_instance.rs)}, RT = {b(thread.register_instance.rt)}")
+                    logger.debug("EX  ALU Out:", b(thread.alu_instance.alu_out))
+                    logger.debug("MEM LSU State:", format_lsu_state(str(thread.lsu_instance.lsu_state.value)),
+                                 "| LSU Out:", b(thread.lsu_instance.lsu_out))
 
-                    logger.debug("PC:", int(str(core.core_instance.current_pc.value), 2))
-                    logger.debug("Instruction:", format_instruction(instruction))
-                    logger.debug("Core State:", format_core_state(str(core.core_instance.core_state.value)))
-                    logger.debug("Fetcher State:", format_fetcher_state(str(core.core_instance.fetcher_state.value)))
-                    logger.debug("LSU State:", format_lsu_state(str(thread.lsu_instance.lsu_state.value)))
-                    logger.debug(f"RS = {rs}, RT = {rt}")
-
-                    if reg_input_mux == 0:
-                        logger.debug("ALU Out:", alu_out)
-                    if reg_input_mux == 1:
-                        logger.debug("LSU Out:", lsu_out)
-                    if reg_input_mux == 2:
-                        logger.debug("Constant:", constant)
-
-        logger.debug("Core Done:", str(core.core_instance.done.value))
+        logger.debug("Core Done:", str(c.done.value))

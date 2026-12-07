@@ -1,13 +1,20 @@
-// ======================
-// src/core.sv (UPDATED)
-// ======================
 `default_nettype none
 `timescale 1ns/1ns
 
 // COMPUTE CORE
 // > Handles processing 1 block at a time
-// > The core also has it's own scheduler to manage control flow
-// > Each core contains 1 fetcher & decoder, and register files, ALUs, LSUs, PC for each thread
+// > 5-stage in-order pipeline: IF / ID / EX / MEM / WB (phase 1: stall-only, no forwarding)
+// > Each core contains 1 fetcher, decoder, hazard unit and branch unit,
+//   and a register file, ALU and LSU for each thread
+// > Stall control:
+//     mem_busy     = a valid LDR/STR in MEM whose LSUs haven't all finished
+//     hazard_stall = the instruction in ID reads a register still being written (EX/MEM/WB)
+//
+//     reg    | en                            | flush
+//     IF/ID  | id_advance (!mem_busy && !hz) | 0   (fetcher never fetches past a BR)
+//     ID/EX  | !mem_busy                     | hazard_stall
+//     EX/MEM | !mem_busy                     | 0
+//     MEM/WB | 1                             | mem_busy
 module core #(
     parameter DATA_MEM_ADDR_BITS = 8,
     parameter DATA_MEM_DATA_BITS = 8,
@@ -20,7 +27,7 @@ module core #(
 
     // Kernel Execution
     input wire start,
-    output wire done,
+    output reg done,
 
     // Block Metadata
     input wire [7:0] block_id,
@@ -42,80 +49,96 @@ module core #(
     output reg [DATA_MEM_DATA_BITS-1:0] data_mem_write_data [THREADS_PER_BLOCK-1:0],
     input reg [THREADS_PER_BLOCK-1:0] data_mem_write_ready
 );
-
-    // State
-    reg [2:0] core_state;
-    reg [2:0] fetcher_state;
-    wire [7:0] current_pc;
-
-    // IF stage / IF/ID
-    wire valid_if;
-    wire [15:0] instruction_if;
-    wire valid_id;
-    wire [15:0] instruction_id;
+    // ------------------------------------------------------------------
+    // Signals
+    // ------------------------------------------------------------------
 
     // Pipeline control
+    wire mem_busy;
+    wire hazard_stall;
     wire id_advance;
     wire branch_resolved;
 
-    // Branch unit signals
-    wire [THREADS_PER_BLOCK-1:0] thread_enable;
+    // IF
+    wire [2:0] fetcher_state;
+    wire [7:0] current_pc;
+    wire valid_if;
+    wire [15:0] instruction_if;
+
+    // ID
+    wire valid_id;
+    wire [15:0] instruction_id;
+    wire [3:0] rd_id, rs_addr_id, rt_addr_id;
+    wire [2:0] nzp_cond_id;
+    wire [7:0] immediate_id;
+    wire reg_write_enable_id, mem_read_enable_id, mem_write_enable_id, nzp_write_enable_id;
+    wire [1:0] reg_input_mux_id, alu_arithmetic_mux_id;
+    wire alu_output_mux_id, pc_mux_id, ret_id;
+    wire [7:0] rs_data_id [THREADS_PER_BLOCK-1:0];
+    wire [7:0] rt_data_id [THREADS_PER_BLOCK-1:0];
+
+    // EX
+    wire valid_ex;
+    wire reg_write_enable_ex, mem_read_enable_ex, mem_write_enable_ex, nzp_write_enable_ex;
+    wire [1:0] reg_input_mux_ex, alu_arithmetic_mux_ex;
+    wire alu_output_mux_ex, pc_mux_ex, ret_ex;
+    wire [3:0] rd_ex, rs_addr_ex, rt_addr_ex;
+    wire [2:0] nzp_cond_ex;
+    wire [7:0] immediate_ex;
+    wire [7:0] rs_data_ex [THREADS_PER_BLOCK-1:0];
+    wire [7:0] rt_data_ex [THREADS_PER_BLOCK-1:0];
+    wire [7:0] alu_out [THREADS_PER_BLOCK-1:0];
+    wire [7:0] ex_result_ex [THREADS_PER_BLOCK-1:0];
     wire [2:0] cmp_result [THREADS_PER_BLOCK-1:0];
     wire [THREADS_PER_BLOCK-1:0] branch_taken;
-    reg [7:0] rs[THREADS_PER_BLOCK-1:0];
-    reg [7:0] rt[THREADS_PER_BLOCK-1:0];
-    reg [1:0] lsu_state[THREADS_PER_BLOCK-1:0];
-    reg [7:0] lsu_out[THREADS_PER_BLOCK-1:0];
-    reg [7:0] alu_out[THREADS_PER_BLOCK-1:0];
+    wire [THREADS_PER_BLOCK-1:0] thread_enable;
 
-    // CHANGE: per-core shared memory scratchpad + LSU shared wiring + stats
-    // Address map convention:
-    //   rs[7] = 0 => GLOBAL memory (existing controller)
-    //   rs[7] = 1 => SHARED memory, indexed by rs[6:0] (0..127)
+    // MEM
+    wire valid_mem;
+    wire reg_write_enable_mem, mem_read_enable_mem, mem_write_enable_mem, ret_mem;
+    wire [3:0] rd_mem;
+    wire [7:0] ex_result_mem [THREADS_PER_BLOCK-1:0];
+    wire [7:0] rs_data_mem [THREADS_PER_BLOCK-1:0];
+    wire [7:0] rt_data_mem [THREADS_PER_BLOCK-1:0];
+    wire [7:0] wb_result_mem [THREADS_PER_BLOCK-1:0];
+    wire [1:0] lsu_state [THREADS_PER_BLOCK-1:0];
+    wire [7:0] lsu_out [THREADS_PER_BLOCK-1:0];
+    wire [THREADS_PER_BLOCK-1:0] lsu_busy;
+    wire lsu_start;
+
+    // WB
+    wire valid_wb;
+    wire reg_write_enable_wb, ret_wb;
+    wire [3:0] rd_wb;
+    wire [7:0] wb_result_wb [THREADS_PER_BLOCK-1:0];
+
+    // Shared memory scratchpad (per core)
+    // Address map: rs[7] = 0 => GLOBAL memory, rs[7] = 1 => SHARED memory rs[6:0] (0..127)
     reg [7:0] shared_mem [0:127];
-
     wire [7:0] shared_read_data [THREADS_PER_BLOCK-1:0];
     wire [THREADS_PER_BLOCK-1:0] shared_read_valid;
     wire [THREADS_PER_BLOCK-1:0] shared_write_valid;
     wire [6:0] shared_write_address [THREADS_PER_BLOCK-1:0];
     wire [7:0] shared_write_data [THREADS_PER_BLOCK-1:0];
-
     wire global_read_req [THREADS_PER_BLOCK-1:0];
-    wire global_write_req[THREADS_PER_BLOCK-1:0];
+    wire global_write_req [THREADS_PER_BLOCK-1:0];
 
     reg [31:0] stat_global_reads, stat_global_writes, stat_shared_reads, stat_shared_writes;
     reg done_prev;
-    // CHANGE: end
 
-    // Decoded Instruction Signals
-    reg [3:0] decoded_rd_address;
-    reg [3:0] decoded_rs_address;
-    reg [3:0] decoded_rt_address;
-    reg [2:0] decoded_nzp;
-    reg [7:0] decoded_immediate;
+    // ------------------------------------------------------------------
+    // Pipeline control
+    // ------------------------------------------------------------------
+    assign mem_busy        = valid_mem && (mem_read_enable_mem || mem_write_enable_mem) && (|lsu_busy);
+    assign id_advance      = !mem_busy && !hazard_stall;
+    // EX side effects act once, on the cycle the instruction leaves EX (not while frozen by mem_busy)
+    assign branch_resolved = valid_ex && pc_mux_ex && !mem_busy;
+    // Start the LSUs on the cycle EX/MEM loads a valid LDR/STR
+    assign lsu_start       = valid_ex && (mem_read_enable_ex || mem_write_enable_ex) && !mem_busy;
 
-    // Decoded Control Signals
-    reg decoded_reg_write_enable;           // Enable writing to a register
-    reg decoded_mem_read_enable;            // Enable reading from memory
-    reg decoded_mem_write_enable;           // Enable writing to memory
-    reg decoded_nzp_write_enable;           // Enable writing to NZP register
-    reg [1:0] decoded_reg_input_mux;        // Select input to register
-    reg [1:0] decoded_alu_arithmetic_mux;   // Select arithmetic operation
-    reg decoded_alu_output_mux;             // Select operation in ALU
-    reg decoded_pc_mux;                     // Select source of next PC
-    reg decoded_ret;
-
-    // LSU start pulse: one cycle, when a memory instruction issues.
-    // Temporary: driven by the multi-cycle scheduler (REQUEST state).
-    // Pipeline: becomes "EX/MEM loads a valid LDR/STR".
-    wire lsu_start = (core_state == 3'b011) && (decoded_mem_read_enable || decoded_mem_write_enable);
-
-    // Temporary (multi-cycle scheduler): IF/ID accepts in FETCH, a BR resolves in UPDATE.
-    // Pipeline: id_advance = !mem_busy && !hazard_stall, branch_resolved = valid_ex && pc_mux_ex && !mem_busy.
-    assign id_advance      = (core_state == 3'b001);
-    assign branch_resolved = (core_state == 3'b110) && decoded_pc_mux;
-
-    // Fetcher (IF)
+    // ------------------------------------------------------------------
+    // IF
+    // ------------------------------------------------------------------
     fetcher #(
         .PROGRAM_MEM_ADDR_BITS(PROGRAM_MEM_ADDR_BITS),
         .PROGRAM_MEM_DATA_BITS(PROGRAM_MEM_DATA_BITS)
@@ -126,7 +149,7 @@ module core #(
         .id_advance(id_advance),
         .branch_resolved(branch_resolved),
         .branch_taken(branch_taken[0]),     // thread 0 decides (no branch divergence yet)
-        .branch_target(decoded_immediate),
+        .branch_target(immediate_ex),
         .mem_read_valid(program_mem_read_valid),
         .mem_read_address(program_mem_read_address),
         .mem_read_ready(program_mem_read_ready),
@@ -137,7 +160,6 @@ module core #(
         .instruction_if(instruction_if)
     );
 
-    // IF/ID
     if_id if_id_instance (
         .clk(clk),
         .en(id_advance),
@@ -149,143 +171,208 @@ module core #(
         .instruction_id(instruction_id)
     );
 
-    // Decoder (ID)
+    // ------------------------------------------------------------------
+    // ID: decoder, register file read (per thread, in the generate below), hazard unit
+    // ------------------------------------------------------------------
     decoder decoder_instance (
         .instruction(instruction_id),
-        .decoded_rd_address(decoded_rd_address),
-        .decoded_rs_address(decoded_rs_address),
-        .decoded_rt_address(decoded_rt_address),
-        .decoded_nzp(decoded_nzp),
-        .decoded_immediate(decoded_immediate),
-        .decoded_reg_write_enable(decoded_reg_write_enable),
-        .decoded_mem_read_enable(decoded_mem_read_enable),
-        .decoded_mem_write_enable(decoded_mem_write_enable),
-        .decoded_nzp_write_enable(decoded_nzp_write_enable),
-        .decoded_reg_input_mux(decoded_reg_input_mux),
-        .decoded_alu_arithmetic_mux(decoded_alu_arithmetic_mux),
-        .decoded_alu_output_mux(decoded_alu_output_mux),
-        .decoded_pc_mux(decoded_pc_mux),
-        .decoded_ret(decoded_ret)
+        .decoded_rd_address(rd_id),
+        .decoded_rs_address(rs_addr_id),
+        .decoded_rt_address(rt_addr_id),
+        .decoded_nzp(nzp_cond_id),
+        .decoded_immediate(immediate_id),
+        .decoded_reg_write_enable(reg_write_enable_id),
+        .decoded_mem_read_enable(mem_read_enable_id),
+        .decoded_mem_write_enable(mem_write_enable_id),
+        .decoded_nzp_write_enable(nzp_write_enable_id),
+        .decoded_reg_input_mux(reg_input_mux_id),
+        .decoded_alu_arithmetic_mux(alu_arithmetic_mux_id),
+        .decoded_alu_output_mux(alu_output_mux_id),
+        .decoded_pc_mux(pc_mux_id),
+        .decoded_ret(ret_id)
     );
 
-    // Scheduler
-    scheduler #(
+    hazard hazard_instance (
+        .valid_id(valid_id),
+        .instruction_id(instruction_id),
+        .valid_ex(valid_ex),
+        .reg_write_enable_ex(reg_write_enable_ex),
+        .rd_ex(rd_ex),
+        .valid_mem(valid_mem),
+        .reg_write_enable_mem(reg_write_enable_mem),
+        .rd_mem(rd_mem),
+        .valid_wb(valid_wb),
+        .reg_write_enable_wb(reg_write_enable_wb),
+        .rd_wb(rd_wb),
+        .hazard_stall(hazard_stall)
+    );
+
+    id_ex #(.THREADS_PER_BLOCK(THREADS_PER_BLOCK)) id_ex_instance (
+        .clk(clk),
+        .en(!mem_busy),
+        .reset(reset),
+        .flush(hazard_stall),
+        .valid_id(valid_id),
+        .reg_write_enable_id(reg_write_enable_id),
+        .mem_read_enable_id(mem_read_enable_id),
+        .mem_write_enable_id(mem_write_enable_id),
+        .nzp_write_enable_id(nzp_write_enable_id),
+        .reg_input_mux_id(reg_input_mux_id),
+        .alu_arithmetic_mux_id(alu_arithmetic_mux_id),
+        .alu_output_mux_id(alu_output_mux_id),
+        .pc_mux_id(pc_mux_id),
+        .ret_id(ret_id),
+        .rd_id(rd_id),
+        .rs_addr_id(rs_addr_id),
+        .rt_addr_id(rt_addr_id),
+        .nzp_cond_id(nzp_cond_id),
+        .immediate_id(immediate_id),
+        .rs_data_id(rs_data_id),
+        .rt_data_id(rt_data_id),
+        .valid_ex(valid_ex),
+        .reg_write_enable_ex(reg_write_enable_ex),
+        .mem_read_enable_ex(mem_read_enable_ex),
+        .mem_write_enable_ex(mem_write_enable_ex),
+        .nzp_write_enable_ex(nzp_write_enable_ex),
+        .reg_input_mux_ex(reg_input_mux_ex),
+        .alu_arithmetic_mux_ex(alu_arithmetic_mux_ex),
+        .alu_output_mux_ex(alu_output_mux_ex),
+        .pc_mux_ex(pc_mux_ex),
+        .ret_ex(ret_ex),
+        .rd_ex(rd_ex),
+        .rs_addr_ex(rs_addr_ex),
+        .rt_addr_ex(rt_addr_ex),
+        .nzp_cond_ex(nzp_cond_ex),
+        .immediate_ex(immediate_ex),
+        .rs_data_ex(rs_data_ex),
+        .rt_data_ex(rt_data_ex)
+    );
+
+    // ------------------------------------------------------------------
+    // EX: ALU + ex_result mux (per thread, in the generate below), branch unit
+    // ------------------------------------------------------------------
+    branch #(
         .THREADS_PER_BLOCK(THREADS_PER_BLOCK)
-    ) scheduler_instance (
+    ) branch_instance (
         .clk(clk),
         .reset(reset),
-        .start(start),
-        .fetcher_state(fetcher_state),
-        .core_state(core_state),
-        .decoded_mem_read_enable(decoded_mem_read_enable),
-        .decoded_mem_write_enable(decoded_mem_write_enable),
-        .decoded_ret(decoded_ret),
-        .lsu_state(lsu_state),
-        .done(done)
+        .thread_enable(thread_enable),
+        .cmp_result(cmp_result),
+        .nzp_write_enable(valid_ex && nzp_write_enable_ex && !mem_busy),   // CMP leaving EX
+        .is_branch(pc_mux_ex),
+        .nzp_cond(nzp_cond_ex),
+        .taken(branch_taken)
     );
 
-    // CHANGE: combinational shared memory reads based on each thread's rs[6:0]
-    genvar s;
-    generate
-        for (s = 0; s < THREADS_PER_BLOCK; s = s + 1) begin : shared_reads
-            assign shared_read_data[s] = shared_mem[ rs[s][6:0] ];
-        end
-    endgenerate
-    // CHANGE: end
+    ex_mem #(.THREADS_PER_BLOCK(THREADS_PER_BLOCK)) ex_mem_instance (
+        .clk(clk),
+        .en(!mem_busy),
+        .reset(reset),
+        .flush(1'b0),
+        .valid_ex(valid_ex),
+        .reg_write_enable_ex(reg_write_enable_ex),
+        .mem_read_enable_ex(mem_read_enable_ex),
+        .mem_write_enable_ex(mem_write_enable_ex),
+        .ret_ex(ret_ex),
+        .rd_ex(rd_ex),
+        .ex_result_ex(ex_result_ex),
+        .rs_data_ex(rs_data_ex),
+        .rt_data_ex(rt_data_ex),
+        .valid_mem(valid_mem),
+        .reg_write_enable_mem(reg_write_enable_mem),
+        .mem_read_enable_mem(mem_read_enable_mem),
+        .mem_write_enable_mem(mem_write_enable_mem),
+        .ret_mem(ret_mem),
+        .rd_mem(rd_mem),
+        .ex_result_mem(ex_result_mem),
+        .rs_data_mem(rs_data_mem),
+        .rt_data_mem(rt_data_mem)
+    );
 
-// CHANGE: shared memory commit + access stats (prints when core finishes a block)
-integer m;
-always @(posedge clk) begin
-    if (reset) begin
-        for (m = 0; m < 128; m = m + 1) begin
-            shared_mem[m] <= 8'b0;
-        end
+    // ------------------------------------------------------------------
+    // MEM: LSU + wb_result mux (per thread, in the generate below), shared memory
+    // ------------------------------------------------------------------
+    mem_wb #(.THREADS_PER_BLOCK(THREADS_PER_BLOCK)) mem_wb_instance (
+        .clk(clk),
+        .en(1'b1),
+        .reset(reset),
+        .flush(mem_busy),
+        .valid_mem(valid_mem),
+        .reg_write_enable_mem(reg_write_enable_mem),
+        .ret_mem(ret_mem),
+        .rd_mem(rd_mem),
+        .wb_result_mem(wb_result_mem),
+        .valid_wb(valid_wb),
+        .reg_write_enable_wb(reg_write_enable_wb),
+        .ret_wb(ret_wb),
+        .rd_wb(rd_wb),
+        .wb_result_wb(wb_result_wb)
+    );
 
-        stat_global_reads <= 0;
-        stat_global_writes <= 0;
-        stat_shared_reads <= 0;
-        stat_shared_writes <= 0;
-
-        done_prev <= 0;
-    end else begin
-        // CHANGE: accumulate per-cycle increments so multiple threads count correctly
-        int inc_gR, inc_gW, inc_sR, inc_sW;
-        inc_gR = 0;
-        inc_gW = 0;
-        inc_sR = 0;
-        inc_sW = 0;
-        // CHANGE: end
-
-        // Commit shared writes (if multiple writes hit same addr same cycle, lower thread index wins by order)
-        for (int t = 0; t < THREADS_PER_BLOCK; t++) begin
-            if (shared_write_valid[t]) begin
-                shared_mem[ shared_write_address[t] ] <= shared_write_data[t];
-                // CHANGE: count shared writes properly
-                inc_sW++;
-                // CHANGE: end
-            end
-
-            // CHANGE: count shared reads properly
-            if (shared_read_valid[t]) begin
-                inc_sR++;
-            end
-            // CHANGE: end
-
-            // CHANGE: count global requests properly
-            if (global_read_req[t]) begin
-                inc_gR++;
-            end
-            if (global_write_req[t]) begin
-                inc_gW++;
-            end
-            // CHANGE: end
-        end
-
-        // CHANGE: apply increments once (avoids nonblocking overwrite)
-        stat_global_reads  <= stat_global_reads  + inc_gR;
-        stat_global_writes <= stat_global_writes + inc_gW;
-        stat_shared_reads  <= stat_shared_reads  + inc_sR;
-        stat_shared_writes <= stat_shared_writes + inc_sW;
-        // CHANGE: end
-
-        done_prev <= done;
-        if (!done_prev && done) begin
-            $display("[core] shared/global stats: gR=%0d gW=%0d sR=%0d sW=%0d",
-                     stat_global_reads, stat_global_writes, stat_shared_reads, stat_shared_writes);
+    // ------------------------------------------------------------------
+    // WB: register file write (per thread, in the generate below), done
+    // ------------------------------------------------------------------
+    // RET reaching WB means every older instruction (including stores) has finished.
+    // Sticky until the core is reset for the next block.
+    always @(posedge clk) begin
+        if (reset) begin
+            done <= 1'b0;
+        end else if (valid_wb && ret_wb) begin
+            done <= 1'b1;
         end
     end
-end
-// CHANGE: end
 
-
-
-    // Dedicated ALU, LSU, registers, & PC unit for each thread this core has capacity for
+    // ------------------------------------------------------------------
+    // Per-thread datapath
+    // ------------------------------------------------------------------
     genvar i;
     generate
         for (i = 0; i < THREADS_PER_BLOCK; i = i + 1) begin : threads
+            assign thread_enable[i] = (i < thread_count);
 
-            // ALU
+            // ID read ports / WB write port
+            registers #(
+                .THREADS_PER_BLOCK(THREADS_PER_BLOCK),
+                .THREAD_ID(i),
+                .DATA_BITS(DATA_MEM_DATA_BITS)
+            ) register_instance (
+                .clk(clk),
+                .reset(reset),
+                .enable(thread_enable[i]),
+                .block_id(block_id),
+                .rs_addr(rs_addr_id),
+                .rt_addr(rt_addr_id),
+                .rs(rs_data_id[i]),
+                .rt(rt_data_id[i]),
+                .we(valid_wb && reg_write_enable_wb),
+                .rd_addr(rd_wb),
+                .wd(wb_result_wb[i])
+            );
+
+            // EX
             alu alu_instance (
-                .decoded_alu_arithmetic_mux(decoded_alu_arithmetic_mux),
-                .decoded_alu_output_mux(decoded_alu_output_mux),
-                .rs(rs[i]),
-                .rt(rt[i]),
+                .decoded_alu_arithmetic_mux(alu_arithmetic_mux_ex),
+                .decoded_alu_output_mux(alu_output_mux_ex),
+                .rs(rs_data_ex[i]),
+                .rt(rt_data_ex[i]),
                 .alu_out(alu_out[i])
             );
 
-            // LSU (updated ports)
+            assign cmp_result[i]   = alu_out[i][2:0];
+            assign ex_result_ex[i] = (reg_input_mux_ex == 2'b10) ? immediate_ex : alu_out[i];   // CONST : ALU
+
+            // MEM
+            assign shared_read_data[i] = shared_mem[rs_data_mem[i][6:0]];
+
             lsu lsu_instance (
                 .clk(clk),
                 .reset(reset),
-                .enable(i < thread_count),
-
+                .enable(thread_enable[i]),
                 .start(lsu_start),
-                .mem_read_enable(decoded_mem_read_enable),
-                .mem_write_enable(decoded_mem_write_enable),
-
-                .rs(rs[i]),
-                .rt(rt[i]),
-
+                .mem_read_enable(mem_read_enable_mem),
+                .mem_write_enable(mem_write_enable_mem),
+                .rs(rs_data_mem[i]),
+                .rt(rt_data_mem[i]),
                 .mem_read_valid(data_mem_read_valid[i]),
                 .mem_read_address(data_mem_read_address[i]),
                 .mem_read_ready(data_mem_read_ready[i]),
@@ -294,71 +381,67 @@ end
                 .mem_write_address(data_mem_write_address[i]),
                 .mem_write_data(data_mem_write_data[i]),
                 .mem_write_ready(data_mem_write_ready[i]),
-
-                // CHANGE: shared memory connections
                 .shared_read_data(shared_read_data[i]),
                 .shared_read_valid(shared_read_valid[i]),
                 .shared_write_valid(shared_write_valid[i]),
                 .shared_write_address(shared_write_address[i]),
                 .shared_write_data(shared_write_data[i]),
-                // CHANGE: end
-
-                // CHANGE: accurate global access request pulses
                 .global_read_req(global_read_req[i]),
                 .global_write_req(global_write_req[i]),
-                // CHANGE: end
-
                 .lsu_state(lsu_state[i]),
                 .lsu_out(lsu_out[i])
             );
 
-
-            // Temporary WB mux (moves to EX/MEM stages in step 2)
-            reg [7:0] wb_data;
-            always @(*) begin
-                case (decoded_reg_input_mux)
-                    2'b01:   wb_data = lsu_out[i];
-                    2'b10:   wb_data = decoded_immediate;
-                    default: wb_data = alu_out[i];
-                endcase
-            end
-
-            // Register File
-            registers #(
-                .THREADS_PER_BLOCK(THREADS_PER_BLOCK),
-                .THREAD_ID(i),
-                .DATA_BITS(DATA_MEM_DATA_BITS)
-            ) register_instance (
-                .clk(clk),
-                .reset(reset),
-                .enable(i < thread_count),
-                .block_id(block_id),
-                .rs_addr(decoded_rs_address),
-                .rt_addr(decoded_rt_address),
-                .rd_addr(decoded_rd_address),
-                .we(decoded_reg_write_enable && core_state == 3'b110),
-                .rs(rs[i]),
-                .rt(rt[i]),
-                .wd(wb_data)
-            );
-
-            // Per-thread inputs to the branch unit
-            assign thread_enable[i] = (i < thread_count);
-            assign cmp_result[i]    = alu_out[i][2:0];
+            assign lsu_busy[i]      = (lsu_state[i] == 2'b01) || (lsu_state[i] == 2'b10);   // REQUESTING / WAITING
+            assign wb_result_mem[i] = mem_read_enable_mem ? lsu_out[i] : ex_result_mem[i];   // LDR : EX result
         end
     endgenerate
 
-    // Branch unit: one per core, one NZP register per thread
-    branch #(
-        .THREADS_PER_BLOCK(THREADS_PER_BLOCK)
-    ) branch_instance (
-        .clk(clk),
-        .reset(reset),
-        .thread_enable(thread_enable),
-        .cmp_result(cmp_result),
-        .nzp_write_enable(decoded_nzp_write_enable && core_state == 3'b110), // CMP, in UPDATE
-        .is_branch(decoded_pc_mux),
-        .nzp_cond(decoded_nzp),
-        .taken(branch_taken)
-    );
+    // ------------------------------------------------------------------
+    // Shared memory commit + access stats (prints when core finishes a block)
+    // ------------------------------------------------------------------
+    integer m;
+    always @(posedge clk) begin
+        if (reset) begin
+            for (m = 0; m < 128; m = m + 1) begin
+                shared_mem[m] <= 8'b0;
+            end
+
+            stat_global_reads <= 0;
+            stat_global_writes <= 0;
+            stat_shared_reads <= 0;
+            stat_shared_writes <= 0;
+
+            done_prev <= 0;
+        end else begin
+            // Accumulate per-cycle increments so multiple threads count correctly
+            int inc_gR, inc_gW, inc_sR, inc_sW;
+            inc_gR = 0;
+            inc_gW = 0;
+            inc_sR = 0;
+            inc_sW = 0;
+
+            // Commit shared writes (if multiple writes hit same addr same cycle, the last thread wins)
+            for (int t = 0; t < THREADS_PER_BLOCK; t++) begin
+                if (shared_write_valid[t]) begin
+                    shared_mem[shared_write_address[t]] <= shared_write_data[t];
+                    inc_sW++;
+                end
+                if (shared_read_valid[t])  inc_sR++;
+                if (global_read_req[t])    inc_gR++;
+                if (global_write_req[t])   inc_gW++;
+            end
+
+            stat_global_reads  <= stat_global_reads  + inc_gR;
+            stat_global_writes <= stat_global_writes + inc_gW;
+            stat_shared_reads  <= stat_shared_reads  + inc_sR;
+            stat_shared_writes <= stat_shared_writes + inc_sW;
+
+            done_prev <= done;
+            if (!done_prev && done) begin
+                $display("[core] shared/global stats: gR=%0d gW=%0d sR=%0d sW=%0d",
+                         stat_global_reads, stat_global_writes, stat_shared_reads, stat_shared_writes);
+            end
+        end
+    end
 endmodule
