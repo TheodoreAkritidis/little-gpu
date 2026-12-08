@@ -83,6 +83,18 @@ module tb_forward;
         clear; rs_addr_ex=12; rt_addr_ex=12; valid_mem=1; reg_write_enable_mem=1; rd_mem=12;
         check(2'd1, 2'd1, "R12 forwards from MEM");
 
+        // MEM has the same rd but doesn't write (STR/CMP) -> fall through to WB
+        clear; rs_addr_ex=6; rt_addr_ex=0;
+        valid_mem=1; reg_write_enable_mem=0; rd_mem=6;
+        valid_wb=1;  reg_write_enable_wb=1;  rd_wb=6;
+        check(2'd2, 2'd0, "MEM no write -> WB forwards");
+
+        // MEM is a bubble with a stale matching rd -> fall through to WB
+        clear; rs_addr_ex=0; rt_addr_ex=9;
+        valid_mem=0; reg_write_enable_mem=1; rd_mem=9;
+        valid_wb=1;  reg_write_enable_wb=1;  rd_wb=9;
+        check(2'd0, 2'd2, "MEM bubble -> WB forwards");
+
         if (errors == 0) $display("ALL PASS");
         else $fatal(1, "%0d FAILURES", errors);
         $finish;
