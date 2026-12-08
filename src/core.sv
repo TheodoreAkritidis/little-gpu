@@ -45,6 +45,12 @@ module core #(
     input reg program_mem_read_ready,
     input reg [PROGRAM_MEM_DATA_BITS-1:0] program_mem_read_data,
 
+    // Shared instruction cache (in gpu.sv)
+    output wire [PROGRAM_MEM_ADDR_BITS-1:0] icache_lookup_address,
+    input wire icache_hit,
+    input wire [PROGRAM_MEM_DATA_BITS-1:0] icache_data,
+    input wire icache_fill_pending,
+
     // Data Memory
     output reg [THREADS_PER_BLOCK-1:0] data_mem_read_valid,
     output reg [DATA_MEM_ADDR_BITS-1:0] data_mem_read_address [THREADS_PER_BLOCK-1:0],
@@ -165,6 +171,10 @@ module core #(
         .branch_resolved(branch_resolved),
         .branch_taken(branch_taken[0]),     // thread 0 decides (no branch divergence yet)
         .branch_target(immediate_ex),
+        .cache_lookup_address(icache_lookup_address),
+        .cache_hit(icache_hit),
+        .cache_data(icache_data),
+        .fill_pending(icache_fill_pending),
         .mem_read_valid(program_mem_read_valid),
         .mem_read_address(program_mem_read_address),
         .mem_read_ready(program_mem_read_ready),

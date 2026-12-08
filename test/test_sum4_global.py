@@ -83,6 +83,7 @@ async def test_sum4_global(dut):
         cycles += 1
 
     logger.info(f"[sum4_global] Completed in {cycles} cycles")
+    logger.info(f"[sum4_global] Program-memory fetches: {program_memory.read_requests}")
     # data_memory.display(16)
 
     # Validate output C[0..3] stored at addresses 4..7

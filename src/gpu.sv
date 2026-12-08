@@ -71,6 +71,12 @@ module gpu #(
     reg [PROGRAM_MEM_ADDR_BITS-1:0] fetcher_read_address [NUM_FETCHERS-1:0];
     reg [NUM_FETCHERS-1:0] fetcher_read_ready;
     reg [PROGRAM_MEM_DATA_BITS-1:0] fetcher_read_data [NUM_FETCHERS-1:0];
+
+    // Fetchers <> shared instruction cache
+    wire [PROGRAM_MEM_ADDR_BITS-1:0] icache_lookup_address [NUM_FETCHERS-1:0];
+    wire [NUM_FETCHERS-1:0] icache_hit;
+    wire [PROGRAM_MEM_DATA_BITS-1:0] icache_data [NUM_FETCHERS-1:0];
+    reg [NUM_FETCHERS-1:0] icache_fill_pending;
     
     // Device Control Register
     dcr dcr_instance (
@@ -132,6 +138,40 @@ module gpu #(
         .mem_read_ready(program_mem_read_ready),
         .mem_read_data(program_mem_read_data)
     );
+
+    // Shared Instruction Cache
+    // > One lookup port per core. A core's miss fills the cache when it returns on that core's
+    //   program-memory channel (valid && ready is high for exactly that one cycle).
+    // > Cleared by the GPU reset, not the per-block core reset, so later blocks start warm.
+    icache #(
+        .ADDR_BITS(PROGRAM_MEM_ADDR_BITS),
+        .DATA_BITS(PROGRAM_MEM_DATA_BITS),
+        .ENTRIES(32),
+        .NUM_PORTS(NUM_FETCHERS)
+    ) icache_instance (
+        .clk(clk),
+        .reset(reset),
+        .lookup_address(icache_lookup_address),
+        .cache_hit(icache_hit),
+        .cache_data(icache_data),
+        .fill_enable(fetcher_read_valid & fetcher_read_ready),
+        .fill_address(fetcher_read_address),
+        .fill_data(fetcher_read_data)
+    );
+
+    // In-flight check: core c must not request an address another core is already fetching
+    // (both cores run the same program and often miss on the same PC at the same time).
+    integer c, o;
+    always @(*) begin
+        for (c = 0; c < NUM_FETCHERS; c = c + 1) begin
+            icache_fill_pending[c] = 1'b0;
+            for (o = 0; o < NUM_FETCHERS; o = o + 1) begin
+                if (o != c && fetcher_read_valid[o] && fetcher_read_address[o] == icache_lookup_address[c]) begin
+                    icache_fill_pending[c] = 1'b1;
+                end
+            end
+        end
+    end
 
     // Dispatcher
     dispatch #(
@@ -202,6 +242,11 @@ module gpu #(
                 .program_mem_read_address(fetcher_read_address[i]),
                 .program_mem_read_ready(fetcher_read_ready[i]),
                 .program_mem_read_data(fetcher_read_data[i]),
+
+                .icache_lookup_address(icache_lookup_address[i]),
+                .icache_hit(icache_hit[i]),
+                .icache_data(icache_data[i]),
+                .icache_fill_pending(icache_fill_pending[i]),
 
                 .data_mem_read_valid(core_lsu_read_valid),
                 .data_mem_read_address(core_lsu_read_address),

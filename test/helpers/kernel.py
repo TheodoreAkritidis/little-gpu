@@ -32,4 +32,6 @@ async def run_kernel(dut, name: str, program: List[int], data: List[int], thread
 
     logger.info(f"[{name}] Completed in {cycles} cycles")
     print(f"KERNEL_CYCLES {name} {cycles}")
+    print(f"PROGRAM_FETCHES {name} {program_memory.read_requests}")
+    logger.info(f"[{name}] Program-memory fetches: {program_memory.read_requests}")
     return cycles, data_memory.memory

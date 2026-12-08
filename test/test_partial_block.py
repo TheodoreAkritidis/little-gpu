@@ -74,6 +74,7 @@ async def test_partial_block(dut):
         cycles += 1
 
     logger.info(f"[partial_block] Completed in {cycles} cycles")
+    logger.info(f"[partial_block] Program-memory fetches: {program_memory.read_requests}")
     data_memory.display(16)
 
     for i in range(THREADS):

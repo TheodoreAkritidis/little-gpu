@@ -9,6 +9,8 @@ class Memory:
         self.memory = [0] * (2**addr_bits)
         self.channels = channels
         self.name = name
+        self.read_requests = 0                  # read requests served (rising edges of valid, per channel)
+        self._prev_read_valid = [0] * channels
 
         self.mem_read_valid = getattr(dut, f"{name}_mem_read_valid")
         self.mem_read_address = getattr(dut, f"{name}_mem_read_address")
@@ -35,6 +37,9 @@ class Memory:
         mem_read_data = [0] * self.channels
 
         for i in range(self.channels):
+            if mem_read_valid[i] == 1 and self._prev_read_valid[i] == 0:
+                self.read_requests += 1
+            self._prev_read_valid[i] = mem_read_valid[i]
             if mem_read_valid[i] == 1:
                 mem_read_data[i] = self.memory[mem_read_address[i]]
                 mem_read_ready[i] = 1

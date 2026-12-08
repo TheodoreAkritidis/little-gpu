@@ -103,6 +103,7 @@ async def test_sum4_shared(dut):
         cycles += 1
 
     logger.info(f"[sum4_shared] Completed in {cycles} cycles")
+    logger.info(f"[sum4_shared] Program-memory fetches: {program_memory.read_requests}")
 
     expected = 10
     for i in range(4):

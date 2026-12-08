@@ -58,6 +58,7 @@ async def test_matadd(dut):
         cycles += 1
 
     logger.info(f"Completed in {cycles} cycles")
+    logger.info(f"Program-memory fetches: {program_memory.read_requests}")
     data_memory.display(24)
 
     expected_results = [a + b for a, b in zip(data[0:8], data[8:16])]

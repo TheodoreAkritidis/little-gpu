@@ -51,7 +51,8 @@ def format_fetcher_state(fetcher_state: str) -> str:
         "001": "FETCHING",
         "010": "FETCHED",
         "011": "BRANCH_WAIT",
-        "100": "DONE"
+        "100": "DONE",
+        "101": "FILL_WAIT"
     }
     return fetcher_state_map[fetcher_state]
 

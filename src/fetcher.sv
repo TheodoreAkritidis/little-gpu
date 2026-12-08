@@ -2,7 +2,7 @@
 `timescale 1ns/1ns
 
 // INSTRUCTION FETCHER (IF stage)
-// > Owns the core's PC and fetches continuously, through a per-core instruction cache
+// > Owns the core's PC and fetches continuously, through the GPU's shared instruction cache
 // > Each core has it's own fetcher
 // > Hands an instruction to IF/ID when valid_if && id_advance, then
 //     - BR : stop and wait for the branch to resolve in EX (no wrong-path fetch, so nothing to squash)
@@ -10,11 +10,13 @@
 //     - else: immediately fetch PC+1
 // > Every fetch looks in the cache first:
 //     - hit : instruction_if is loaded on the next edge (back-to-back hits = 1 instruction per cycle)
-//     - miss: program-memory handshake (FETCHING), and the returned instruction fills the cache
+//     - miss, another core is already fetching that address (fill_pending): FILL_WAIT, retry the
+//       lookup every cycle until its fill lands (never a duplicate request on the shared channel)
+//     - miss otherwise: program-memory handshake (FETCHING); gpu.sv fills the cache from
+//       this core's channel when the instruction returns (valid && ready)
 module fetcher #(
     parameter PROGRAM_MEM_ADDR_BITS = 8,
-    parameter PROGRAM_MEM_DATA_BITS = 16,
-    parameter CACHE_ENTRIES = 32
+    parameter PROGRAM_MEM_DATA_BITS = 16
 ) (
     input wire clk,
     input wire reset,
@@ -25,6 +27,12 @@ module fetcher #(
     input wire branch_resolved,         // a BR resolves this cycle
     input wire branch_taken,
     input wire [7:0] branch_target,
+
+    // Shared instruction cache (in gpu.sv)
+    output wire [PROGRAM_MEM_ADDR_BITS-1:0] cache_lookup_address,
+    input wire cache_hit,
+    input wire [PROGRAM_MEM_DATA_BITS-1:0] cache_data,
+    input wire fill_pending,            // another core's request for cache_lookup_address is in flight
 
     // Program Memory
     output reg mem_read_valid,
@@ -42,7 +50,8 @@ module fetcher #(
         FETCHING = 3'b001,              // cache miss: request out, waiting for ready
         FETCHED = 3'b010,               // instruction_if valid, waiting for id_advance
         BRANCH_WAIT = 3'b011,           // handed over a BR, waiting for branch_resolved
-        DONE = 3'b100;                  // handed over a RET
+        DONE = 3'b100,                  // handed over a RET
+        FILL_WAIT = 3'b101;             // miss on an address another core is fetching: wait for its fill
 
     localparam BRnzp = 4'b0001, RET = 4'b1111;
 
@@ -70,28 +79,15 @@ module fetcher #(
                 want_fetch = branch_resolved;   // current_pc already points at BR+1
                 fetch_pc = resolved_pc;
             end
+            FILL_WAIT: begin
+                want_fetch = 1'b1;              // retry the same address every cycle
+                fetch_pc = current_pc;
+            end
             default: ;
         endcase
     end
 
-    // Instruction cache
-    wire cache_hit;
-    wire [PROGRAM_MEM_DATA_BITS-1:0] cache_data;
-
-    icache #(
-        .ADDR_BITS(PROGRAM_MEM_ADDR_BITS),
-        .DATA_BITS(PROGRAM_MEM_DATA_BITS),
-        .ENTRIES(CACHE_ENTRIES)
-    ) icache_instance (
-        .clk(clk),
-        .reset(reset),
-        .lookup_address(fetch_pc),
-        .cache_hit(cache_hit),
-        .cache_data(cache_data),
-        .fill_enable(fetcher_state == FETCHING && mem_read_ready),
-        .fill_address(mem_read_address),
-        .fill_data(mem_read_data)
-    );
+    assign cache_lookup_address = fetch_pc;
 
     always @(posedge clk) begin
         if (reset) begin
@@ -125,14 +121,17 @@ module fetcher #(
                         current_pc <= resolved_pc;
                     end
                 end
-                default: ;  // IDLE (handled below), DONE
+                default: ;  // IDLE and FILL_WAIT (handled below), DONE
             endcase
 
-            // Start a fetch: from the cache on a hit, from program memory on a miss
+            // Start a fetch: from the cache on a hit, wait if another core is already fetching it,
+            // else from program memory
             if (want_fetch) begin
                 if (cache_hit) begin
                     instruction_if <= cache_data;
                     fetcher_state <= FETCHED;
+                end else if (fill_pending) begin
+                    fetcher_state <= FILL_WAIT;
                 end else begin
                     mem_read_valid <= 1;
                     mem_read_address <= fetch_pc;
