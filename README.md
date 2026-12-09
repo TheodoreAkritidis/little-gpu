@@ -173,13 +173,14 @@ Vivado 2026.1, xc7z020clg400-1 (Artix-7 fabric), out-of-context synthesis, place
 | Design | LUTs | FFs | Fmax | Power (total / dynamic) |
 |---|---|---|---|---|
 | Original FSM | 11,503 | 4,397 | 62.9 MHz | 0.143 W / 0.040 W |
-| Pipeline (stall-only) | 11,687 | 4,567 | 60.8 MHz | 0.173 W / 0.070 W |
+| Pipeline + forwarding (no cache) | 11,899 | 4,587 | 49.5 MHz | 0.152 W / 0.049 W |
 | Per-core I-cache + forwarding | 12,150 | 4,645 | 49.8 MHz | 0.181 W / 0.077 W |
 | **Shared I-cache** | **13,483** | **5,375** | **50.7 MHz** | **0.206 W / 0.102 W** |
 
 - **Clock:** in every design the critical path runs through the single-cycle 8-bit divider. With
-  forwarding it starts at the WB register and passes the forwarding mux first, which costs about
-  20% of Fmax.
+  forwarding it starts at `rd_wb` (the destination register number in WB): the operand compare and
+  mux now sit in the same cycle as the divide, fanned out to every thread's ALU. That costs about
+  20% of Fmax (62.9 → 49.5 MHz); the instruction cache wins it back in cycles.
 - **Cache cost:** each per-core cache maps to LUT-RAM (106 LUTs). The shared cache has two lookup
   ports, so it becomes 800 flip-flops and 685 LUTs of muxes.
 - **Power** is Vivado's vectorless estimate (default switching rates, no simulation activity), so
