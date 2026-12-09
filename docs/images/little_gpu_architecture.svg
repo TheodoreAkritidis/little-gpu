@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900"><defs><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffffff"/></marker><marker id="ay" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffd23f"/></marker><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e63946"/></marker></defs><rect width="1600" height="900" fill="#6b7280"/><path d="M210,450 L250,450" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M210,450 L250,450" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)" marker-start="url(#aw)"/>
+<path d="M700,235 L735,235" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M700,235 L735,235" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)"/>
+<path d="M835,235 L868,235" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M835,235 L868,235" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)"/>
+<path d="M968,235 L1001,235" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M968,235 L1001,235" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)"/>
+<path d="M1101,235 L1134,235" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M1101,235 L1134,235" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)"/>
+<path d="M490,280 L340,280 L340,395" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M490,280 L340,280 L340,395" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)" marker-start="url(#aw)"/>
+<path d="M700,680 L735,680" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M700,680 L735,680" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)"/>
+<path d="M835,680 L868,680" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M835,680 L868,680" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)"/>
+<path d="M968,680 L1001,680" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M968,680 L1001,680" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)"/>
+<path d="M1101,680 L1134,680" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M1101,680 L1134,680" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)"/>
+<path d="M490,635 L340,635 L340,505" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M490,635 L340,635 L340,505" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)" marker-start="url(#aw)"/>
+<path d="M455,280 L455,635" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M455,280 L455,635" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="9 6"/>
+<circle cx="455" cy="280" r="4.5" fill="#ffffff"/>
+<circle cx="455" cy="635" r="4.5" fill="#ffffff"/>
+<path d="M455,450 L490,450" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M455,450 L490,450" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="9 6" marker-end="url(#aw)"/>
+<path d="M560,305 L560,385" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M560,305 L560,385" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)"/>
+<path d="M640,385 L640,305" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M640,385 L640,305" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)"/>
+<path d="M560,610 L560,515" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M560,610 L560,515" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)"/>
+<path d="M640,515 L640,610" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M640,515 L640,610" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)"/>
+<path d="M1051,275 L1051,400" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M1051,275 L1051,400" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)" marker-start="url(#aw)"/>
+<path d="M1051,640 L1051,500" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M1051,640 L1051,500" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)" marker-start="url(#aw)"/>
+<path d="M1180,450 L1290,450" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M1180,450 L1290,450" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)" marker-start="url(#aw)"/>
+<path d="M1300,230 L1250,230" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M1300,230 L1250,230" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)" marker-start="url(#aw)"/>
+<path d="M1520,290 L1520,680 L1250,680" fill="none" stroke="#6b7280" stroke-width="10" stroke-linejoin="round"/>
+<path d="M1520,290 L1520,680 L1250,680" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#aw)" marker-start="url(#aw)"/>
+<rect x="40" y="395" width="170" height="110" rx="10" fill="#0b2540" stroke="#0b2540" stroke-width="1.5"/>
+<text x="125.0" y="434.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#ffffff" text-anchor="middle" font-weight="bold">Program</text>
+<text x="125.0" y="455.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#ffffff" text-anchor="middle" font-weight="bold">memory</text>
+<text x="125.0" y="481.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#cfe3ef" text-anchor="middle" font-weight="normal">testbench</text>
+<rect x="250" y="395" width="180" height="110" rx="10" fill="#0b2540" stroke="#0b2540" stroke-width="1.5"/>
+<text x="340.0" y="426.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">Program mem</text>
+<text x="340.0" y="446.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">controller</text>
+<text x="340.0" y="471.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#cfe3ef" text-anchor="middle" font-weight="normal">1 channel</text>
+<text x="340.0" y="488.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#cfe3ef" text-anchor="middle" font-weight="normal">fixed priority</text>
+<rect x="470" y="130" width="780" height="200" rx="14" fill="none" stroke="#ffffff" stroke-width="2"/>
+<text x="486" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#ffffff" text-anchor="start" font-weight="bold">Core 0</text>
+<rect x="490" y="165" width="210" height="140" rx="10" fill="#ffffff" stroke="#0b2540" stroke-width="1.5"/>
+<text x="595.0" y="205.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" fill="#0b2540" text-anchor="middle" font-weight="bold">Fetcher</text>
+<text x="595.0" y="233.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">PC</text>
+<text x="595.0" y="250.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">FILL_WAIT when the</text>
+<text x="595.0" y="267.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">other core is already</text>
+<text x="595.0" y="284.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">fetching this PC</text>
+<rect x="712" y="187" width="10" height="96" rx="2" fill="#0b2540" stroke="#ffffff"/>
+<rect x="845" y="187" width="10" height="96" rx="2" fill="#0b2540" stroke="#ffffff"/>
+<rect x="978" y="187" width="10" height="96" rx="2" fill="#0b2540" stroke="#ffffff"/>
+<rect x="1111" y="187" width="10" height="96" rx="2" fill="#0b2540" stroke="#ffffff"/>
+<rect x="735" y="195" width="100" height="80" rx="10" fill="#ffffff" stroke="#0b2540" stroke-width="1.5"/>
+<text x="785.0" y="230.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#0b2540" text-anchor="middle" font-weight="bold">ID</text>
+<text x="785.0" y="256.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">decode · RF</text>
+<rect x="868" y="195" width="100" height="80" rx="10" fill="#ffffff" stroke="#0b2540" stroke-width="1.5"/>
+<text x="918.0" y="230.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#0b2540" text-anchor="middle" font-weight="bold">EX</text>
+<text x="918.0" y="256.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">ALU · fwd</text>
+<rect x="1001" y="195" width="100" height="80" rx="10" fill="#ffffff" stroke="#0b2540" stroke-width="1.5"/>
+<text x="1051.0" y="230.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#0b2540" text-anchor="middle" font-weight="bold">MEM</text>
+<text x="1051.0" y="256.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">LSU × 4</text>
+<rect x="1134" y="195" width="100" height="80" rx="10" fill="#ffffff" stroke="#0b2540" stroke-width="1.5"/>
+<text x="1184.0" y="230.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#0b2540" text-anchor="middle" font-weight="bold">WB</text>
+<text x="1184.0" y="256.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">RF write</text>
+<rect x="470" y="570" width="780" height="200" rx="14" fill="none" stroke="#ffffff" stroke-width="2"/>
+<text x="486" y="596" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#ffffff" text-anchor="start" font-weight="bold">Core 1</text>
+<rect x="490" y="610" width="210" height="140" rx="10" fill="#ffffff" stroke="#0b2540" stroke-width="1.5"/>
+<text x="595.0" y="650.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" fill="#0b2540" text-anchor="middle" font-weight="bold">Fetcher</text>
+<text x="595.0" y="678.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">PC</text>
+<text x="595.0" y="695.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">FILL_WAIT when the</text>
+<text x="595.0" y="712.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">other core is already</text>
+<text x="595.0" y="729.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">fetching this PC</text>
+<rect x="712" y="632" width="10" height="96" rx="2" fill="#0b2540" stroke="#ffffff"/>
+<rect x="845" y="632" width="10" height="96" rx="2" fill="#0b2540" stroke="#ffffff"/>
+<rect x="978" y="632" width="10" height="96" rx="2" fill="#0b2540" stroke="#ffffff"/>
+<rect x="1111" y="632" width="10" height="96" rx="2" fill="#0b2540" stroke="#ffffff"/>
+<rect x="735" y="640" width="100" height="80" rx="10" fill="#ffffff" stroke="#0b2540" stroke-width="1.5"/>
+<text x="785.0" y="675.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#0b2540" text-anchor="middle" font-weight="bold">ID</text>
+<text x="785.0" y="701.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">decode · RF</text>
+<rect x="868" y="640" width="100" height="80" rx="10" fill="#ffffff" stroke="#0b2540" stroke-width="1.5"/>
+<text x="918.0" y="675.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#0b2540" text-anchor="middle" font-weight="bold">EX</text>
+<text x="918.0" y="701.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">ALU · fwd</text>
+<rect x="1001" y="640" width="100" height="80" rx="10" fill="#ffffff" stroke="#0b2540" stroke-width="1.5"/>
+<text x="1051.0" y="675.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#0b2540" text-anchor="middle" font-weight="bold">MEM</text>
+<text x="1051.0" y="701.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">LSU × 4</text>
+<rect x="1134" y="640" width="100" height="80" rx="10" fill="#ffffff" stroke="#0b2540" stroke-width="1.5"/>
+<text x="1184.0" y="675.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#0b2540" text-anchor="middle" font-weight="bold">WB</text>
+<text x="1184.0" y="701.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">RF write</text>
+<rect x="490" y="385" width="340" height="130" rx="10" fill="#ffffff" stroke="#ffd23f" stroke-width="1.5"/>
+<text x="660.0" y="429.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" fill="#0b2540" text-anchor="middle" font-weight="bold">Shared I-cache</text>
+<text x="660.0" y="457.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">32 × 16 b · direct-mapped · 2 lookup ports</text>
+<text x="660.0" y="474.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">fills snooped from both handshakes</text>
+<text x="660.0" y="491.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3d5a73" text-anchor="middle" font-weight="normal">reset with the GPU: warm across blocks</text>
+<rect x="40" y="800" width="1210" height="80" rx="10" fill="#0b2540" fill-opacity="0.55" stroke="#ffffff" stroke-opacity="0.7"/>
+<text x="54" y="824" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#ffffff" text-anchor="start" font-weight="bold">vs. the original tiny-gpu (2 cores × 4 threads, 9 test kernels)</text>
+<text x="54" y="847" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" fill="#ffffff" text-anchor="start" font-weight="normal">2.6× fewer cycles, 2.1× faster in wall-clock time, 42% less energy per kernel (Vivado, Zynq-7020).</text>
+<rect x="960" y="400" width="220" height="100" rx="10" fill="#0b2540" stroke="#0b2540" stroke-width="1.5"/>
+<text x="1070.0" y="434.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">Data mem</text>
+<text x="1070.0" y="454.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">controller</text>
+<text x="1070.0" y="479.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#cfe3ef" text-anchor="middle" font-weight="normal">4 channels</text>
+<rect x="1290" y="400" width="170" height="100" rx="10" fill="#0b2540" stroke="#0b2540" stroke-width="1.5"/>
+<text x="1375.0" y="434.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#ffffff" text-anchor="middle" font-weight="bold">Data</text>
+<text x="1375.0" y="455.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#ffffff" text-anchor="middle" font-weight="bold">memory</text>
+<text x="1375.0" y="481.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#cfe3ef" text-anchor="middle" font-weight="normal">testbench</text>
+<rect x="1300" y="170" width="260" height="120" rx="10" fill="#0b2540" stroke="#0b2540" stroke-width="1.5"/>
+<text x="1430.0" y="215.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#ffffff" text-anchor="middle" font-weight="bold">Dispatcher + DCR</text>
+<text x="1430.0" y="241.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#cfe3ef" text-anchor="middle" font-weight="normal">block_id · thread_count</text>
+<text x="1430.0" y="259.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#cfe3ef" text-anchor="middle" font-weight="normal">start / done per core</text>
+<text x="40" y="52" font-family="DejaVu Sans, Arial, sans-serif" font-size="32" fill="#ffffff" text-anchor="start" font-weight="bold">little-gpu architecture</text>
+<text x="40" y="84" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#ffffff" text-anchor="start" font-weight="normal">2 cores × 4 threads. Each core is a 5-stage pipeline with forwarding; both share one 2-port instruction cache.</text>
+<text x="415" y="272" font-family="DejaVu Sans Mono, Consolas, monospace" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="bold">miss</text>
+<text x="415" y="627" font-family="DejaVu Sans Mono, Consolas, monospace" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="bold">miss</text>
+<text x="473" y="442" font-family="DejaVu Sans Mono, Consolas, monospace" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="bold">fill</text>
+<text x="553" y="352" font-family="DejaVu Sans Mono, Consolas, monospace" font-size="12" fill="#ffffff" text-anchor="end" font-weight="bold">fetch_pc</text>
+<text x="647" y="352" font-family="DejaVu Sans Mono, Consolas, monospace" font-size="12" fill="#ffffff" text-anchor="start" font-weight="bold">hit · instruction · fill_pending</text>
+<text x="553" y="548" font-family="DejaVu Sans Mono, Consolas, monospace" font-size="12" fill="#ffffff" text-anchor="end" font-weight="bold">fetch_pc</text>
+<text x="647" y="548" font-family="DejaVu Sans Mono, Consolas, monospace" font-size="12" fill="#ffffff" text-anchor="start" font-weight="bold">hit · instruction · fill_pending</text></svg>
